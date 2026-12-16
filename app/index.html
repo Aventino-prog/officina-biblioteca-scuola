@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Officina della Biblioteca · Scuola</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4e79'/%3E%3Crect x='14' y='14' width='8' height='36' rx='2' fill='%23fff'/%3E%3Crect x='25' y='18' width='8' height='32' rx='2' fill='%23f2c14e'/%3E%3Crect x='37' y='15' width='8' height='35' rx='2' fill='%23fff' transform='rotate(12 41 32)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Officina della Biblioteca</h1>
+      <p class="sub">Biblioteca della scuola · Sede, Succursale e biblioteche di classe</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="switch" role="tablist" aria-label="Catalogo">
+      <button data-cat="sede" role="tab">🏫 Sede</button>
+      <button data-cat="succursale" role="tab">🏢 Succursale</button>
+      <button data-cat="classe" role="tab">📖 Biblioteca di classe</button>
+    </div>
+    <span id="syncState" class="sync"></span>
+    <button class="btn ghost small" id="userBtn" title="Cambia il nome di chi usa questo computer">👤</button>
+    <button class="btn ghost small" id="logoutBtn">🔒 Esci</button>
+    <button class="icon-btn" id="themeBtn" title="Tema chiaro / scuro" aria-label="Tema chiaro o scuro">◐</button>
+  </div>
+</header>
+
+<section class="classbar hidden" id="classBar">
+  <label class="inline"><b>Classe</b> <select id="classSel"></select></label>
+  <button class="btn primary small" id="classNew">＋ Nuova classe</button>
+  <button class="btn ghost small" id="classRen">✏️ Rinomina</button>
+  <button class="btn ghost small" id="classArch">🗄️ Archivia</button>
+  <label class="inline hint"><input type="checkbox" id="classArchShow"> Mostra archiviate</label>
+  <span class="hint" id="classHint"></span>
+</section>
+
+<section class="entry">
+  <form id="isbnForm" autocomplete="off">
+    <label for="isbnInput" class="entry-label">Inserisci l'ISBN e premi Invio</label>
+    <div class="entry-row">
+      <input id="isbnInput" inputmode="numeric" placeholder="es. 978-88-04-66823-7" spellcheck="false" autofocus>
+      <button type="submit" class="btn primary">Aggiungi</button>
+      <button type="button" class="btn ghost" id="manualBtn" title="Crea una scheda senza ISBN">Scheda senza ISBN</button>
+    </div>
+    <div class="prefix-row">
+      <span class="prefix-lab">Inizia con:</span>
+      <span id="prefixChips" class="chips"></span>
+      <label class="inline pin" title="Dopo ogni inserimento il campo riparte dal prefisso scelto"><input type="checkbox" id="pinPrefix"> 📌 Mantieni il prefisso</label>
+    </div>
+    <p id="entryMsg" class="entry-msg" aria-live="polite"></p>
+  </form>
+  <div class="stats" id="stats"></div>
+</section>
+
+<nav class="tabs" role="tablist">
+  <button data-view="catalogo" class="on">📚 Catalogo</button>
+  <button data-view="prestiti">🔁 Prestiti <span class="badge" id="loanBadge"></span></button>
+  <button data-view="etichette">🏷️ Etichette</button>
+  <button data-view="dati">📊 Excel e backup</button>
+</nav>
+
+<main>
+  <!-- CATALOGO -->
+  <section class="view" id="view-catalogo">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Cerca per titolo, autore, editore, ISBN, parole chiave…">
+      <select id="fGenere"><option value="">Tutti i generi</option></select>
+      <select id="fClasse"><option value="">Tutte le classi</option></select>
+      <select id="fColl"><option value="">Tutte le collocazioni</option></select>
+      <select id="fStato">
+        <option value="">Ogni stato</option>
+        <option value="letto">Letto</option>
+        <option value="in lettura">In lettura</option>
+        <option value="da leggere">Da leggere</option>
+      </select>
+      <select id="fPrestito">
+        <option value="">Tutti</option>
+        <option value="disp">Disponibili</option>
+        <option value="prest">In prestito</option>
+        <option value="incompl">Da completare</option>
+      </select>
+      <select id="sortBy">
+        <option value="autore">Ordina: autore</option>
+        <option value="titolo">Ordina: titolo</option>
+        <option value="anno">Ordina: anno</option>
+        <option value="recenti">Ordina: ultimi inseriti</option>
+        <option value="collocazione">Ordina: collocazione</option>
+      </select>
+      <div class="seg">
+        <button id="vGrid" class="on" title="Schede">▦</button>
+        <button id="vList" title="Elenco">☰</button>
+      </div>
+      <button class="btn ghost small" id="resetFilters">Azzera filtri</button>
+      <button class="btn ghost small" id="printList">🖨️ Stampa elenco</button>
+    </div>
+    <p class="count" id="count"></p>
+    <div id="books" class="grid"></div>
+  </section>
+
+  <!-- PRESTITI -->
+  <section class="view hidden" id="view-prestiti">
+    <h2>Prestiti in corso</h2>
+    <div id="loansOpen"></div>
+    <h2 class="mt">Storico dei prestiti restituiti</h2>
+    <div id="loansClosed"></div>
+  </section>
+
+  <!-- ETICHETTE -->
+  <section class="view hidden" id="view-etichette">
+    <h2>Etichette di collocazione</h2>
+    <p class="hint">Le etichette si stampano su fogli A4 adesivi. Scegli il formato, seleziona i libri e premi <b>Stampa etichette</b>. Nella finestra di stampa imposta margini «Nessuno» e scala al 100%.</p>
+    <div class="toolbar">
+      <select id="labFormat">
+        <option value="3x8">A4 – 24 etichette (70 × 37 mm)</option>
+        <option value="3x7">A4 – 21 etichette (70 × 42,3 mm)</option>
+        <option value="4x10">A4 – 40 etichette (52,5 × 29,7 mm)</option>
+        <option value="5x13">A4 – 65 etichette (38,1 × 21,2 mm)</option>
+      </select>
+      <label class="inline">Intestazione <input id="labHead" placeholder="es. Biblioteca 2ªB" class="headin"></label>
+      <label class="inline">Inizia dalla posizione <input type="number" id="labStart" min="1" value="1" class="num"></label>
+      <label class="inline"><input type="checkbox" id="labCopies"> Una per ogni copia</label>
+      <button class="btn ghost small" id="labAll">Seleziona tutti</button>
+      <button class="btn ghost small" id="labNone">Nessuno</button>
+      <button class="btn ghost small" id="labNew">Solo senza etichetta</button>
+      <button class="btn primary" id="labPrint">🖨️ Stampa etichette</button>
+    </div>
+    <p class="hint">«Inizia dalla posizione» serve a riutilizzare un foglio già in parte usato. Dopo la stampa, i libri vengono segnati come «etichetta stampata».</p>
+    <div id="labList" class="lablist"></div>
+  </section>
+
+  <!-- DATI -->
+  <section class="view hidden" id="view-dati">
+    <div class="cards2">
+      <div class="panel keypanel">
+        <h2>Ricerca dei libri</h2>
+        <p>Le ricerche su Google Books e Open Library passano dal sito: non serve inserire nessuna chiave sui computer.</p>
+        <button class="btn ghost small hidden" id="retryAll"></button>
+      </div>
+      <div class="panel">
+        <h2>Excel e Google Fogli</h2>
+        <p>Il file contiene due fogli, <b>Catalogo</b> e <b>Prestiti</b>. Puoi aprirlo in Excel o caricarlo in Google Fogli (File › Importa) e modificarlo. In Google Fogli, al termine, scegli File › Scarica › Microsoft Excel (.xlsx).</p>
+        <p>Poi lo reimporti qui. Prima di applicare le modifiche, l'app mostra un riepilogo. <b>Non cambiare la colonna «ID»</b>: è quella che collega ogni riga alla sua scheda. Per aggiungere un libro dal foglio basta una nuova riga con la colonna ID vuota.</p>
+        <div class="row-btns">
+          <button class="btn primary" id="xlsxExport">⬇️ Esporta in Excel (.xlsx)</button>
+          <label class="btn ghost file">⬆️ Importa da Excel / CSV<input type="file" id="xlsxImport" accept=".xlsx,.xls,.csv,.ods"></label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Backup completo</h2>
+        <p>Il backup salva in un unico file <b>tutti i cataloghi</b> (Sede, Succursale e tutte le biblioteche di classe), con prestiti, storico e copertine. Conviene scaricarlo ogni tanto e conservarlo.</p>
+        <div class="row-btns">
+          <button class="btn primary" id="bkExport">💾 Scarica il backup</button>
+          <label class="btn ghost file">♻️ Ripristina da backup<input type="file" id="bkImport" accept=".json"></label>
+        </div>
+        <p class="hint" id="bkInfo"></p>
+      </div>
+      <div class="panel">
+        <h2>Archivio condiviso</h2>
+        <p>I cataloghi sono salvati sul sito: tutti i colleghi abilitati vedono gli stessi dati, da qualsiasi computer. Ogni modifica viene salvata da sola in pochi secondi (in alto compare «☁️ Salvato»).</p>
+        <p class="hint" id="storeInfo"></p>
+        <div class="row-btns">
+          <button class="btn danger ghost" id="wipeCat">Svuota il catalogo corrente…</button>
+        </div>
+      </div>
+      <div class="panel keypanel">
+        <h2>🗑️ Cestino</h2>
+        <p class="hint">I libri eliminati restano qui per 30 giorni, poi vengono cancellati.</p>
+        <div id="trash"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">Dati bibliografici da Google Books e Open Library · Archivio condiviso della scuola</footer>
+</div>
+
+<!-- SCHEDA -->
+<dialog id="dlg">
+  <form method="dialog" id="bookForm" class="sheet">
+    <div class="sheet-head">
+      <div class="cover-box" id="coverBox" title="Clicca per caricare una copertina, oppure trascina qui un'immagine"></div>
+      <div class="sheet-title">
+        <p class="kicker" id="dlgKicker">Scheda bibliografica</p>
+        <h2 id="dlgTitle">Nuovo libro</h2>
+        <p class="cite" id="citeText"></p>
+        <div class="row-btns">
+          <button type="button" class="btn ghost small" id="copyCite">📋 Copia citazione</button>
+          <button type="button" class="btn ghost small" id="refetch">🔄 Ricarica dati dall'ISBN</button>
+          <button type="button" class="btn ghost small" id="byTitle">🔎 Cerca per titolo e autore</button>
+          <button type="button" class="btn ghost small" id="pasteWeb">📋 Incolla dati dal web</button>
+          <a class="btn ghost small" id="webGoogle" target="_blank" rel="noopener">🌐 Google</a>
+          <a class="btn ghost small" id="webIbs" target="_blank" rel="noopener">🌐 IBS</a>
+        </div>
+      </div>
+      <button type="button" class="icon-btn close" id="dlgClose" aria-label="Chiudi">✕</button>
+    </div>
+
+    <div class="sheet-tabs">
+      <button type="button" data-st="bib" class="on">Dati bibliografici</button>
+      <button type="button" data-st="cat">Catalogazione</button>
+      <button type="button" data-st="pre">Prestiti <span id="preCount"></span></button>
+    </div>
+
+    <div class="st" id="st-bib">
+      <div id="titleResults" class="hidden"></div>
+      <div class="fgrid">
+        <label class="w2">Titolo<input name="titolo" required></label>
+        <label class="w2">Sottotitolo<input name="sottotitolo"></label>
+        <label class="w2">Autori <small>(separati da ;)</small><input name="autori" placeholder="Italo Calvino; …"></label>
+        <label>Curatore / traduttore<input name="curatore"></label>
+        <label>ISBN<input name="isbn" inputmode="numeric"></label>
+        <label>Editore<input name="editore"></label>
+        <label>Luogo di edizione<input name="luogo"></label>
+        <label>Anno<input name="anno" inputmode="numeric"></label>
+        <label>Pagine<input name="pagine" inputmode="numeric"></label>
+        <label>Lingua<input name="lingua"></label>
+        <label>Collana<input name="collana"></label>
+        <label class="w2">Descrizione<textarea name="descrizione" rows="4"></textarea></label>
+        <div class="w2 coverctl">
+          <span class="lab">Copertina</span>
+          <div class="row-btns">
+            <label class="btn ghost small file">📷 Carica una foto o un'immagine<input type="file" id="coverFile" accept="image/*"></label>
+            <button type="button" class="btn ghost small" id="coverDel">✕ Togli la copertina</button>
+          </div>
+          <p class="hint">Puoi anche <b>incollare</b> un'immagine copiata dal web (tasto destro › Copia immagine, poi Ctrl+V qui nella scheda) o <b>trascinarla</b> sulla copertina in alto. Dal telefono, «Carica» permette di scattare una foto.</p>
+          <label>oppure indirizzo web dell'immagine<input name="copertina" placeholder="https://…"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="st hidden" id="st-cat">
+      <div class="fgrid">
+        <label class="w2">Si trova in <select id="moveTo"></select></label>
+        <label>Collocazione <small>(es. Aula 12 · scaffale B)</small><input name="collocazione" list="dlColl"></label>
+        <label>Genere / materia<input name="genere" list="dlGenere"></label>
+        <label>Classe consigliata
+          <select name="classe">
+            <option value="">—</option>
+            <option>1ª media</option><option>2ª media</option><option>3ª media</option>
+            <option>Tutte le classi</option><option>Primaria</option><option>Superiori</option><option>Adulti</option><option>Docenti</option>
+          </select>
+        </label>
+        <label>Fascia d'età<input name="eta" placeholder="es. 11-13"></label>
+        <label>Stato di lettura
+          <select name="statoLettura">
+            <option value="">—</option><option>da leggere</option><option>in lettura</option><option>letto</option>
+          </select>
+        </label>
+        <label>Valutazione
+          <div class="stars" id="stars"></div>
+          <input type="hidden" name="valutazione">
+        </label>
+        <label>Copie<input name="copie" type="number" min="1" value="1"></label>
+        <label>Condizioni
+          <select name="condizioni"><option value="">—</option><option>ottime</option><option>buone</option><option>usurate</option><option>da sostituire</option></select>
+        </label>
+        <label class="w2">Parole chiave <small>(separate da virgola)</small><input name="parole"></label>
+        <label class="w2">Note<textarea name="note" rows="3"></textarea></label>
+        <label class="chk"><input type="checkbox" name="etichetta"> Etichetta già stampata</label>
+      </div>
+      <datalist id="dlColl"></datalist><datalist id="dlGenere"></datalist>
+    </div>
+
+    <div class="st hidden" id="st-pre">
+      <div id="loanNow"></div>
+      <fieldset class="loanform" id="loanForm">
+        <legend>Nuovo prestito</legend>
+        <div class="fgrid">
+          <label id="lnNomeLab">A chi<input id="lnNome" placeholder="Nome e cognome" list="dlNomi"></label>
+          <label id="lnClasseLab">Classe / note<input id="lnClasse" placeholder="es. 2ªB"></label>
+          <label>Data del prestito<input id="lnData" type="date"></label>
+          <label>Restituzione prevista<input id="lnScad" type="date"></label>
+        </div>
+        <button type="button" class="btn primary small" id="lnAdd">Registra il prestito</button>
+      </fieldset>
+      <datalist id="dlNomi"></datalist>
+      <h3>Storico</h3>
+      <div id="loanHist"></div>
+    </div>
+
+    <div class="sheet-foot">
+      <button type="button" class="btn danger ghost" id="delBook">Elimina</button>
+      <span class="grow hint" id="lastEdit"></span>
+      <button type="button" class="btn ghost" id="cancelBook">Annulla</button>
+      <button type="submit" class="btn primary" id="saveBook">Salva la scheda</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- IMPORT PREVIEW / CONFIRM -->
+<dialog id="dlg2">
+  <div class="sheet small-sheet">
+    <h2 id="d2Title"></h2>
+    <div id="d2Body"></div>
+    <div class="sheet-foot">
+      <span class="grow"></span>
+      <button class="btn ghost" id="d2No">Annulla</button>
+      <button class="btn primary" id="d2Yes">Conferma</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="printArea"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

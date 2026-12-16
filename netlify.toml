@@ -1,0 +1,6 @@
+# Officina della Biblioteca — configurazione per Netlify
+[build]
+  publish = "app"
+
+[functions]
+  node_bundler = "esbuild"
