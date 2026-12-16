@@ -3,7 +3,7 @@ import { abilitato, env } from '../shared/firma.mjs';
 
 // La combinazione si imposta su Netlify nella variabile COMBINAZIONE, per esempio: Ctrl+Alt+Shift+K
 function leggiCombinazione() {
-  const testo = env('COMBINAZIONE') || 'Ctrl+Alt+Shift+F7';
+  const testo = env('COMBINAZIONE') || 'Ctrl+Alt+D';
   const parti = testo.split('+').map(p => p.trim()).filter(Boolean);
   const c = { ctrl: false, alt: false, shift: false, meta: false, code: '' };
   for (const p of parti) {
